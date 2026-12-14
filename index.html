@@ -1181,7 +1181,7 @@ async function doSync(){
     await fetch(st.syncUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},
       body:JSON.stringify({key:st.syncKey, morning:st.morning, days, sent, data:wireOf(data)})});
   }catch(e){ return setSyncStatus('同步失敗：連不上 Google，請檢查網路或部署網址','err'); }
-  for(let i=0;i<8;i++){
+  for(let i=0;i<15;i++){   // Google 剛睡醒時第一次可能要 20 秒以上
     await new Promise(r=>setTimeout(r,2000));
     let r;
     try{ r=await (await fetch(st.syncUrl+'?k='+encodeURIComponent(st.syncKey)+'&t='+Date.now())).json(); }
