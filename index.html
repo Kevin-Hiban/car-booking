@@ -339,7 +339,7 @@
   <div class="modal">
     <div class="card-title">☁ Google 同步</div>
     <div class="card-body">
-      <p>① 每天早上在 iPhone 跳出「今日訂車」通知，日曆只放今天和之後的通知，過了的會自動刪掉。<br>② 訂單存到你的 Google，電腦和手機看到的是同一份。新增、修改、刪除時會自動同步。</p>
+      <p>① 每一趟都放進 Google 日曆「訂車提醒」，排在實際搭車時間（復康藍、長照綠、計程車橘）；每天第一趟在早上跳通知。過了的會自動刪掉。<br>② 訂單存到你的 Google，電腦和手機看到的是同一份。新增、修改、刪除時會自動同步。</p>
       <div class="sync-status" id="syncStatus">尚未設定</div>
 
       <div class="grid" style="margin-top:12px">
@@ -428,7 +428,8 @@ function doPost(e) {
     var body = JSON.parse(e.postData.contents);
     if (body.key !== KEY) return out_({ ok: false, error: 'wrong key' });
     if (body.data) saveData_(mergeData(loadData_(), body.data)); // 合併電腦、手機的訂單
-    var r = sync_({ morning: body.morning || '07:30', days: body.days || [] });
+    // 新網頁送 events（每一趟一個事件）；舊網頁只送 days，就只做清理，不再建每日總表
+    var r = sync_(body.events || null);
     props.setProperty('updated', String(body.sent || ''));
     props.setProperty('result', JSON.stringify(r));
     return out_({ ok: true, result: r });
@@ -447,7 +448,7 @@ function doGet(e) {
   var props = PropertiesService.getScriptProperties();
   var data = null;
   try { data = loadData_(); } catch (err) {}
-  return out_({ ok: true, updated: props.getProperty('updated'), result: JSON.parse(props.getProperty('result') || 'null'), data: data });
+  return out_({ ok: true, updated: props.getProperty('updated'), result: JSON.parse(props.getProperty('result') || 'null'), data: data, ver: 2 });
 }
 
 // 共用資料壓縮後分段存在指令碼屬性（dn = 段數，dc_0、dc_1…）
@@ -474,56 +475,47 @@ function saveData_(d) {
 // 合併兩份資料：每一趟取最後修改的；刪除過的不再出現；設定取較新的
 __MERGE__
 
-// data 為 null 時只刪除過期的通知
-function sync_(data) {
-  var props = PropertiesService.getScriptProperties();
+// 讓「訂車提醒」日曆剛好等於網頁上今天以後的訂單：每一趟一個事件，排在實際搭車時間。
+// events 為 null 時（每天凌晨）只刪除已經過去的。
+// 這個日曆專門給訂車用：不是這個程式建立的事件、或重複的，都會被刪掉。
+function sync_(events) {
   var cal = getCal_();
+  var props = PropertiesService.getScriptProperties();
   var today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   var r = { created: 0, updated: 0, removed: 0, kept: 0 };
+  var want = {}, have = {}, changed = {};
+  if (events) events.forEach(function (e) { if (e.date >= today) want[e.id] = e; });
 
-  // 目前已建立的通知：屬性 d_日期 = 事件ID|內容摘要
-  var have = {};
-  props.getKeys().forEach(function (k) {
-    if (k.indexOf('d_') === 0) {
-      var v = props.getProperty(k).split('|');
-      have[k.slice(2)] = { id: v[0], h: v[1] };
+  cal.getEvents(new Date(Date.now() - 60 * 864e5), new Date(Date.now() + 400 * 864e5)).forEach(function (ev) {
+    var id = ev.getTag('bk');
+    if (!events) {                                   // 每天清理：留下今天以後的
+      if (id && (ev.getTag('bd') || '') >= today) { r.kept++; return; }
+      del_(ev); r.removed++; return;
     }
+    var e = id ? want[id] : null;
+    if (e && !have[id] && ev.getTag('bh') === hash_(JSON.stringify(e))) { have[id] = true; r.kept++; return; }
+    del_(ev);
+    if (e && !have[id]) changed[id] = true; else r.removed++;
   });
 
-  var want = {};
-  if (data) {
-    data.days.forEach(function (d) { if (d.date >= today) want[d.date] = d; });
-  } else {
-    Object.keys(have).forEach(function (date) { if (date >= today) want[date] = null; }); // null = 保留不動
-  }
-
-  // 刪除：已經過去的、或網頁上已沒有訂單的日子
-  Object.keys(have).forEach(function (date) {
-    if (!(date in want)) {
-      delEvent_(cal, have[date].id);
-      props.deleteProperty('d_' + date);
-      r.removed++;
-    }
-  });
-
-  // 新增或更新
-  Object.keys(want).forEach(function (date) {
-    var d = want[date];
-    if (!d) { r.kept++; return; }
-    var morning = data.morning;
-    var h = hash_(morning + '\n' + d.title + '\n' + d.detail);
-    var old = have[date];
-    if (old && old.h === h && findEvent_(cal, old.id)) { r.kept++; return; }
-    if (old) { delEvent_(cal, old.id); r.updated++; } else { r.created++; }
-    var start = new Date(date + 'T' + morning + ':00+08:00');
-    var end = new Date(start.getTime() + 15 * 60000);
-    var ev = cal.createEvent(d.title, start, end, { description: d.detail });
+  Object.keys(want).forEach(function (id) {
+    if (have[id]) return;
+    var e = want[id];
+    var ev = cal.createEvent(e.title, new Date(e.start + ':00+08:00'), new Date(e.end + ':00+08:00'),
+                             { description: e.desc || '', location: e.loc || '' });
+    ev.setTag('bk', id); ev.setTag('bd', e.date); ev.setTag('bh', hash_(JSON.stringify(e)));
+    if (e.color) { try { ev.setColor(e.color); } catch (x) {} }
     ev.removeAllReminders();
-    ev.addPopupReminder(0); // 準時跳通知
-    props.setProperty('d_' + date, ev.getId() + '|' + h);
+    if (e.remind != null) ev.addPopupReminder(e.remind);
+    if (changed[id]) r.updated++; else r.created++;
   });
+
+  // 舊版（每天一則總表）留下的紀錄
+  props.getKeys().forEach(function (k) { if (k.indexOf('d_') === 0) props.deleteProperty(k); });
   return r;
 }
+
+function del_(ev) { try { ev.deleteEvent(); } catch (x) {} }
 
 function getCal_() {
   var props = PropertiesService.getScriptProperties();
@@ -1156,6 +1148,32 @@ function buildDays(){
     };
   });
 }
+// 日曆上顯示的短地名：有存名稱用名稱，否則去掉縣市、區
+function placeShort(p){
+  const nm=placeName(p); if(nm) return nm;
+  const i=p.indexOf('》'); if(i>=0 && p.slice(i+1).trim()) return p.slice(i+1).trim();
+  return p.replace(/^\d+/,'').replace(/^.{2,3}?[市縣]/,'').replace(/^.{1,3}?[區鄉鎮市]/,'') || p;
+}
+const EV_COLOR={'復康':'9','長照':'10','計程車':'6'};   // 藍、綠、橘
+// 今天以後每一趟一個事件；每天第一趟帶早上的通知
+function buildEvents(){
+  const days=buildDays(), info=allInfo(), today=todayStr(), morning=toMin(data.settings.morning||'07:30'), seen={};
+  return data.trips.filter(t=>t.date>=today && t.status!=='取消')
+    .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time) || a.created-b.created)
+    .map(t=>{
+      const m=moneyText(t,info[t.id]||{}), first=!seen[t.date]; seen[t.date]=true;
+      let remind=null;
+      if(first){ remind=toMin(t.time)-morning; if(remind<0) remind=30; }   // 第一趟比通知時間還早，就提前 30 分鐘
+      const day=days.find(d=>d.date===t.date);
+      return {
+        id:t.id, date:t.date, start:t.date+'T'+t.time, end:t.date+'T'+fromMin(toMin(t.time)+60),   // 一小時，日曆上字比較看得到
+        title:`${t.time} ${t.type} ${placeShort(t.from)}→${placeShort(t.to)}`,
+        loc:t.from,
+        desc:`上車：${addrText(t.from)}\n下車：${addrText(t.to)}${m?'\n'+m:''}`+(first&&day?`\n\n${day.title}`:''),
+        color:EV_COLOR[t.type], remind,
+      };
+    });
+}
 const SYNC_KEY='carBookingSync_v1';
 function fmtNow(){ const d=new Date(); return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 function setSyncStatus(text, cls){
@@ -1209,16 +1227,16 @@ async function doSync(){
   try{
     const r=await fetchRemote(st);
     if(!r.ok) return setSyncStatus(r.error==='forbidden' ? '同步失敗：密碼不符，請重新「複製程式碼」貼上並重新部署' : '同步失敗：'+r.error,'err');
-    oldScript = !('data' in r);
+    oldScript = r.ver!==2;
     got = takeRemote(r);
   }catch(e){ return setSyncStatus(`同步失敗：讀不到 Google 的資料（${e.message||e}）`,'err'); }
   // 2. 再上傳合併後的資料與日曆通知
-  const sent=new Date().toISOString(), days=buildDays();
+  const sent=new Date().toISOString(), days=buildDays(), events=buildEvents();
   try{
     await fetch(st.syncUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body:JSON.stringify({key:st.syncKey, morning:st.morning, days, sent, data:wireOf(data)})});
+      body:JSON.stringify({key:st.syncKey, morning:st.morning, days, events, sent, data:wireOf(data)})});
   }catch(e){ return setSyncStatus(`同步失敗：上傳不到 Google（${e.message||e}）`,'err'); }
-  const gotText=()=> (got?'，已收到其他裝置的修改':'') + (oldScript?'（同步程式是舊版，手機共用要更新程式碼）':'');
+  const gotText=()=> (got?'，已收到其他裝置的修改':'') + (oldScript?'（同步程式是舊版：請重新複製程式碼、部署新版本）':'');
   // 3. 等 Google 處理完
   for(let i=0;i<15;i++){   // Google 剛睡醒時第一次可能要 20 秒以上
     await new Promise(r=>setTimeout(r,2000));
@@ -1229,7 +1247,7 @@ async function doSync(){
     if(r.updated===sent){
       const x=r.result||{};
       if(x.error) return setSyncStatus('同步失敗：'+x.error,'err');
-      if(takeRemote(r)){ got=true; if(JSON.stringify(buildDays())!==JSON.stringify(days)) syncAgain=true; }   // 同時有別台在改
+      if(takeRemote(r)){ got=true; if(JSON.stringify(buildEvents())!==JSON.stringify(events)) syncAgain=true; }   // 同時有別台在改
       return setSyncStatus(`✔ 已同步（${fmtNow()}）${gotText()}。日曆：新增 ${x.created}、更新 ${x.updated}、刪除 ${x.removed}、不變 ${x.kept}`,'ok');
     }
   }
