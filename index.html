@@ -160,7 +160,8 @@
       grid-template-areas:"time addr addr" "time type money" "ops ops ops";
       gap:4px 8px;padding:10px 10px 8px;border-bottom:1px solid #e3e3e3}
     #list td{border:none;padding:0}
-    #list td.empty{padding:30px}
+    #list td.empty{padding:30px;grid-column:1/-1}
+    #list tr:has(td.empty){display:block}
     td.time{grid-area:time;font-size:20px;text-align:left;padding-top:2px!important}
     td.addr{grid-area:addr;font-size:15px}
     td.type{grid-area:type;text-align:left}
@@ -1180,11 +1181,17 @@ function setSyncStatus(text, cls){
   localStorage.setItem(SYNC_KEY, JSON.stringify({text,cls}));
   showSyncStatus();
 }
+// 連線代號：部署網址和密碼的簡短指紋，用來比對電腦和手機是不是連到同一個地方
+function connCode(){
+  const st=data.settings, s=st.syncUrl+'|'+st.syncKey; let h=0;
+  for(const c of s) h=(h*31+c.charCodeAt(0))>>>0;
+  return h.toString(36).toUpperCase().slice(-4).padStart(4,'0');
+}
 function showSyncStatus(){
   let st=null; try{ st=JSON.parse(localStorage.getItem(SYNC_KEY)); }catch(e){}
   if(!data.settings.syncUrl) st={text:'尚未設定：照下面步驟 1、2 做一次就好',cls:''};
   st=st||{text:'尚未同步',cls:''};
-  $('syncStatus').textContent=st.text; $('syncStatus').className='sync-status '+(st.cls||'');
+  $('syncStatus').textContent=st.text + (data.settings.syncUrl ? `　｜　連線代號：${connCode()}` : ''); $('syncStatus').className='sync-status '+(st.cls||'');
   $('syncBtn').textContent = '☁ Google 同步' + (st.cls==='ok'?' ✔':st.cls==='err'?' ⚠':'');
   $('joinBanner').style.display = data.settings.syncUrl ? 'none' : '';
   // 同步中或出問題時，頁面最上方也顯示
@@ -1192,7 +1199,7 @@ function showSyncStatus(){
   $('syncLine').style.display = showLine ? '' : 'none';
   $('syncLine').textContent = st.text; $('syncLine').className='sync-status '+(st.cls||'');
   $('dataNote').textContent = data.settings.syncUrl
-    ? '訂單已同步到你的 Google，電腦和手機共用同一份。最近一次：'+st.text
+    ? `訂單已同步到你的 Google，電腦和手機共用同一份。連線代號：${connCode()}（每台裝置要一樣）。最近一次：`+st.text
     : '資料只存在這台裝置的瀏覽器裡。要電腦、手機共用，請按上方「☁ Google 同步」設定；換裝置前也可以先「匯出備份」。';
 }
 let syncTimer=null;
