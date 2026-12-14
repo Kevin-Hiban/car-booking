@@ -188,6 +188,7 @@
     <button type="button" data-page="list">訂車查詢</button>
   </nav>
 
+  <div id="syncLine" class="sync-status" style="display:none;margin-bottom:10px;font-size:14px"></div>
   <div id="joinBanner" class="join-banner" style="display:none">
     <b>這台還沒連上 Google</b>，看不到其他裝置的訂單。<br>
     把電腦上「☁ Google 同步」→「步驟 3」複製的連結貼在這裡：
@@ -1168,8 +1169,12 @@ function showSyncStatus(){
   $('syncStatus').textContent=st.text; $('syncStatus').className='sync-status '+(st.cls||'');
   $('syncBtn').textContent = '☁ Google 同步' + (st.cls==='ok'?' ✔':st.cls==='err'?' ⚠':'');
   $('joinBanner').style.display = data.settings.syncUrl ? 'none' : '';
+  // 同步中或出問題時，頁面最上方也顯示
+  const showLine = data.settings.syncUrl && ['busy','warn','err'].includes(st.cls);
+  $('syncLine').style.display = showLine ? '' : 'none';
+  $('syncLine').textContent = st.text; $('syncLine').className='sync-status '+(st.cls||'');
   $('dataNote').textContent = data.settings.syncUrl
-    ? '訂單已同步到你的 Google，電腦和手機共用同一份。'
+    ? '訂單已同步到你的 Google，電腦和手機共用同一份。最近一次：'+st.text
     : '資料只存在這台裝置的瀏覽器裡。要電腦、手機共用，請按上方「☁ Google 同步」設定；換裝置前也可以先「匯出備份」。';
 }
 let syncTimer=null;
@@ -1185,37 +1190,50 @@ async function syncNow(){
   try{ await doSync(); }
   finally{ syncing=false; if(syncAgain){ syncAgain=false; syncNow(); } }
 }
+function fetchRemote(st){
+  return fetch(st.syncUrl+'?k='+encodeURIComponent(st.syncKey)+'&t='+Date.now()).then(r=>r.json());
+}
+// 把 Google 上的資料合併進來（這台的修改也保留），有變動就回傳 true
+function takeRemote(r){
+  if(!r || !r.data) return false;
+  const mine=wireOf(data), merged=mergeData(r.data, mine);
+  if(canon(merged)===canon(mine)) return false;
+  applyWire(merged); if(!inlineId) render();
+  return true;
+}
 async function doSync(){
   const st=data.settings;
-  const sent=new Date().toISOString(), days=buildDays();
   setSyncStatus('同步中…','busy');
+  // 1. 先下載：手機第一次連線馬上就看得到訂單
+  let got=false, oldScript=false;
+  try{
+    const r=await fetchRemote(st);
+    if(!r.ok) return setSyncStatus(r.error==='forbidden' ? '同步失敗：密碼不符，請重新「複製程式碼」貼上並重新部署' : '同步失敗：'+r.error,'err');
+    oldScript = !('data' in r);
+    got = takeRemote(r);
+  }catch(e){ return setSyncStatus(`同步失敗：讀不到 Google 的資料（${e.message||e}）`,'err'); }
+  // 2. 再上傳合併後的資料與日曆通知
+  const sent=new Date().toISOString(), days=buildDays();
   try{
     await fetch(st.syncUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},
       body:JSON.stringify({key:st.syncKey, morning:st.morning, days, sent, data:wireOf(data)})});
-  }catch(e){ return setSyncStatus('同步失敗：連不上 Google，請檢查網路或部署網址','err'); }
+  }catch(e){ return setSyncStatus(`同步失敗：上傳不到 Google（${e.message||e}）`,'err'); }
+  const gotText=()=> (got?'，已收到其他裝置的修改':'') + (oldScript?'（同步程式是舊版，手機共用要更新程式碼）':'');
+  // 3. 等 Google 處理完
   for(let i=0;i<15;i++){   // Google 剛睡醒時第一次可能要 20 秒以上
     await new Promise(r=>setTimeout(r,2000));
     let r;
-    try{ r=await (await fetch(st.syncUrl+'?k='+encodeURIComponent(st.syncKey)+'&t='+Date.now())).json(); }
-    catch(e){ return setSyncStatus(`已送出（${fmtNow()}），但無法確認結果`,'warn'); }
-    if(!r.ok) return setSyncStatus(r.error==='forbidden' ? '同步失敗：密碼不符，請重新「複製程式碼」貼上並重新部署' : '同步失敗：'+r.error,'err');
+    try{ r=await fetchRemote(st); }
+    catch(e){ return setSyncStatus(`已送出（${fmtNow()}）${gotText()}，但無法確認結果`,'warn'); }
+    if(!r.ok) return setSyncStatus('同步失敗：'+r.error,'err');
     if(r.updated===sent){
       const x=r.result||{};
       if(x.error) return setSyncStatus('同步失敗：'+x.error,'err');
-      let got='';
-      if(r.data){
-        // 合併別台裝置的修改（也保留送出後在這台新改的）
-        const mine=wireOf(data), merged=mergeData(r.data, mine);
-        if(canon(merged)!==canon(mine)){
-          applyWire(merged); if(!inlineId) render();
-          got='，已收到其他裝置的修改';
-          if(JSON.stringify(buildDays())!==JSON.stringify(days)) syncAgain=true;   // 日曆跟著更新
-        }
-      }else got='（同步程式是舊版，手機共用要更新程式碼）';
-      return setSyncStatus(`✔ 已同步（${fmtNow()}）${got}。日曆：新增 ${x.created}、更新 ${x.updated}、刪除 ${x.removed}、不變 ${x.kept}`,'ok');
+      if(takeRemote(r)){ got=true; if(JSON.stringify(buildDays())!==JSON.stringify(days)) syncAgain=true; }   // 同時有別台在改
+      return setSyncStatus(`✔ 已同步（${fmtNow()}）${gotText()}。日曆：新增 ${x.created}、更新 ${x.updated}、刪除 ${x.removed}、不變 ${x.kept}`,'ok');
     }
   }
-  setSyncStatus('已送出，Google 還在處理，稍後再打開看看','warn');
+  setSyncStatus(`已送出${gotText()}，Google 還在處理，稍後再打開看看`,'warn');
 }
 $('syncBtn').onclick=()=>{
   $('sMorning').value=data.settings.morning;
