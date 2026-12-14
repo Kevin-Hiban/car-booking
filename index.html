@@ -43,6 +43,7 @@
   .steps summary{cursor:pointer;font-weight:bold}
   .steps ol{padding-left:22px;line-height:1.7}
   .steps textarea{width:100%;font:13px Consolas,monospace;margin:6px 0}
+  .join-banner{margin-bottom:12px;padding:10px 12px;border-radius:8px;background:#fff3c4;border:1px solid #e8cf6a;color:#5a4300;font-size:15px}
   .add-msg{margin-top:12px;padding:10px 12px;border-radius:8px;background:#e6f6ea;border:1px solid #9fd3ad;color:#17703a}
   .add-msg a{color:#1756a8;font-weight:bold;cursor:pointer;margin-left:8px}
   .card{background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:16px;overflow:hidden}
@@ -186,6 +187,12 @@
     <button type="button" data-page="add">＋ 新增訂車</button>
     <button type="button" data-page="list">訂車查詢</button>
   </nav>
+
+  <div id="joinBanner" class="join-banner" style="display:none">
+    <b>這台還沒連上 Google</b>，看不到其他裝置的訂單。<br>
+    把電腦上「☁ Google 同步」→「步驟 3」複製的連結貼在這裡：
+    <div class="addr-row" style="margin-top:6px"><input id="joinInput2" placeholder="貼上連線連結"><button class="small primary" id="joinBtn2">連線</button></div>
+  </div>
 
   <section id="page-add" class="page">
   <!-- 新增 / 編輯 -->
@@ -1160,6 +1167,7 @@ function showSyncStatus(){
   st=st||{text:'尚未同步',cls:''};
   $('syncStatus').textContent=st.text; $('syncStatus').className='sync-status '+(st.cls||'');
   $('syncBtn').textContent = '☁ Google 同步' + (st.cls==='ok'?' ✔':st.cls==='err'?' ⚠':'');
+  $('joinBanner').style.display = data.settings.syncUrl ? 'none' : '';
   $('dataNote').textContent = data.settings.syncUrl
     ? '訂單已同步到你的 Google，電腦和手機共用同一份。'
     : '資料只存在這台裝置的瀏覽器裡。要電腦、手機共用，請按上方「☁ Google 同步」設定；換裝置前也可以先「匯出備份」。';
@@ -1246,6 +1254,11 @@ $('copyJoin').onclick=()=>{
   const ta=$('joinLink'); ta.select();
   (navigator.clipboard ? navigator.clipboard.writeText(ta.value) : Promise.reject()).catch(()=>document.execCommand('copy'))
     .then(()=>{ $('copyJoin').textContent='✔ 已複製'; setTimeout(()=>$('copyJoin').textContent='複製連結',2000); });
+};
+$('joinBtn2').onclick=()=>{
+  if(!applyJoin($('joinInput2').value)) return alert('連結不正確，請從電腦的「☁ Google 同步」→「步驟 3」重新複製');
+  $('joinInput2').value=''; showSyncStatus(); setSyncStatus('已連線，正在下載訂單…','busy');
+  showPage('list'); syncNow();
 };
 $('joinBtn').onclick=()=>{
   if(!applyJoin($('joinInput').value)) return alert('連結不正確，請從電腦的「步驟 3」重新複製');
