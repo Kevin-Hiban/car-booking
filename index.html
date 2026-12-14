@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5c33b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="訂車記錄">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>訂車記錄</title>
+<style>
+  :root{
+    --gold1:#ffe27a; --gold2:#f5c33b; --gold-border:#e0a800;
+    --head:#e2e2e2; --line:#c8c8c8; --blue:#2b2bd9; --red:#d22; --green:#1a8a3a;
+    --ink:#222; --muted:#777;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;color:var(--ink);background:#f6f6f6;font-size:17px}
+  .wrap{max-width:1100px;margin:0 auto;padding:16px}
+  .tabs{display:flex;gap:8px;margin-bottom:16px;position:sticky;top:0;z-index:5;background:#f6f6f6;padding:6px 0}
+  .tabs button{flex:1;font-size:20px;padding:12px;border:2px solid #ccc;border-radius:10px;background:#fff}
+  .tabs button.on{background:linear-gradient(var(--gold1),var(--gold2));border-color:var(--gold-border);font-weight:bold}
+  .page{display:none}
+  .page.on{display:block}
+  .subtabs{display:flex;gap:0;padding:10px 16px 0}
+  .subtabs button{flex:1;font-size:18px;padding:8px;border-radius:0;border:1px solid #bbb;background:#fff}
+  .subtabs button:first-child{border-radius:8px 0 0 8px}
+  .subtabs button:last-child{border-radius:0 8px 8px 0;border-left:none}
+  .subtabs button.on{background:#555;color:#fff;border-color:#555;font-weight:bold}
+  .cnt{display:inline-block;min-width:24px;font-size:14px;border-radius:10px;background:#eee;color:#333;padding:0 6px;margin-left:4px}
+  .subtabs button.on .cnt{background:#fff;color:#333}
+  .warn-title{background:linear-gradient(#ffb199,#f0643c)!important;border-color:#d0451f!important;color:#fff}
+  .warn-list{margin:8px 0;padding:0;list-style:none}
+  .warn-list li{padding:6px 8px;border-bottom:1px solid #eee}
+  .warn-list li.new{background:#fff3c4;font-weight:bold}
+  .sync-status{padding:8px 12px;border-radius:8px;background:#f1f1f1;border:1px solid #ddd}
+  .sync-status.ok{background:#e6f6ea;border-color:#9fd3ad;color:#17703a}
+  .sync-status.err{background:#fde8e8;border-color:#f0a3a3;color:#b11}
+  .sync-status.warn,.sync-status.busy{background:#fff3c4;border-color:#e8cf6a;color:#7a5b00}
+  .steps{margin-top:12px;border:1px solid #ddd;border-radius:8px;padding:8px 12px}
+  .steps summary{cursor:pointer;font-weight:bold}
+  .steps ol{padding-left:22px;line-height:1.7}
+  .steps textarea{width:100%;font:13px Consolas,monospace;margin:6px 0}
+  .add-msg{margin-top:12px;padding:10px 12px;border-radius:8px;background:#e6f6ea;border:1px solid #9fd3ad;color:#17703a}
+  .add-msg a{color:#1756a8;font-weight:bold;cursor:pointer;margin-left:8px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:16px;overflow:hidden}
+  .card-title{background:linear-gradient(var(--gold1),var(--gold2));border-bottom:1px solid var(--gold-border);text-align:center;font-size:22px;padding:10px;position:relative}
+  .card-title .side{position:absolute;right:10px;top:50%;transform:translateY(-50%);display:flex;gap:6px}
+  .card-body{padding:14px 16px}
+  button{font:inherit;cursor:pointer;border:1px solid #bbb;background:#fff;border-radius:6px;padding:6px 12px}
+  button:hover{background:#f2f2f2}
+  button.primary{background:#f5c33b;border-color:var(--gold-border);font-weight:bold}
+  button.primary:hover{background:#efb820}
+  button.small{font-size:14px;padding:3px 8px}
+  button.danger{color:var(--red)}
+  input,select{font:inherit;padding:6px 8px;border:1px solid #bbb;border-radius:6px;background:#fff}
+  label{font-weight:bold}
+
+  /* form */
+  .grid{display:grid;grid-template-columns:90px 1fr;gap:10px 12px;align-items:center}
+  .types{display:flex;gap:8px;flex-wrap:wrap}
+  .types label{font-weight:normal;border:2px solid #ccc;border-radius:8px;padding:6px 16px;cursor:pointer;user-select:none}
+  .types input{display:none}
+  .types label.on{border-color:var(--gold-border);background:#fff3c4;font-weight:bold}
+  .addr-row{display:flex;gap:6px;align-items:center}
+  .addr-row input{flex:1;min-width:0}
+  .hint{color:var(--muted);font-size:14px}
+  .form-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+
+  /* summary */
+  .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+  .sbox{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fcfcfc}
+  .sbox h3{margin:0 0 6px;font-size:17px}
+  .sbox .row{display:flex;justify-content:space-between;padding:2px 0}
+  .bar{height:10px;background:#eee;border-radius:5px;overflow:hidden;margin-top:6px}
+  .bar>div{height:100%;background:var(--green)}
+  .monthnav{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:12px;font-size:19px}
+
+  /* table */
+  table{width:100%;border-collapse:collapse}
+  th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:middle}
+  th{background:var(--head);font-size:18px;white-space:nowrap}
+  tr.date-row td{background:#e6e6e6;text-align:center;font-size:19px;padding:10px}
+  tr.date-row.today td{background:#fff0b3}
+  td.time{text-align:center;white-space:nowrap;font-size:18px}
+  td.addr div{line-height:1.6}
+  .tag{display:inline-block;font-size:12px;border-radius:4px;padding:0 4px;margin-right:4px;color:#fff;vertical-align:2px}
+  .tag.up{background:#3a7bd5}.tag.down{background:#e07b00}
+  .arrow{color:var(--blue)}
+  .type{text-align:center;white-space:nowrap}
+  .badge{display:inline-block;border-radius:10px;padding:1px 8px;font-size:14px}
+  .b-fk{background:#e3f0ff;color:#1756a8}
+  .b-cz{background:#e6f6ea;color:#17703a}
+  .b-tx{background:#fff0e0;color:#a85a00}
+  .money{white-space:nowrap;font-size:15px;line-height:1.5}
+  .sub{color:var(--green)}
+  .self{color:var(--red);font-weight:bold}
+  .zero{color:var(--muted)}
+  tr.cancel td:not(.ops){color:#aaa;text-decoration:line-through}
+  td.ops{white-space:nowrap;text-align:center}
+  td.ops button{margin:2px}
+  .time-edit{cursor:pointer;border-bottom:1px dashed #aaa}
+  .time-edit:hover{background:#fff3c4}
+  td.time select,td.time input{font-size:17px;padding:4px}
+  td select,td input{font-size:15px;padding:3px 4px}
+  .empty{text-align:center;color:var(--muted);padding:30px}
+
+  /* modal */
+  .mask{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;z-index:10;padding:16px}
+  .mask.show{display:flex}
+  .modal{background:#fff;border-radius:10px;max-width:600px;width:100%;overflow:hidden}
+  .modal .card-body p{margin:6px 0}
+
+  .places{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .pname{display:inline-block;margin-left:6px;padding:0 8px;border-radius:10px;background:#fff1b8;color:#7a5c00;font-size:12px;line-height:20px;vertical-align:middle;white-space:nowrap}
+  .pm-row{display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap}
+  .pm-row .pm-addr{flex:1;font-size:14px;min-width:160px}
+  .pm-name{display:flex;gap:6px;width:100%}
+  .pm-name input{flex:1;min-width:0}
+  .chip{background:#f1f1f1;border:1px solid #ddd;border-radius:14px;padding:2px 10px;font-size:14px;cursor:pointer}
+  .chip:hover{background:#fff3c4}
+  .check{font-weight:normal;display:inline-flex;align-items:center;gap:6px;cursor:pointer;border:2px solid #ccc;border-radius:8px;padding:5px 14px}
+  .check input{width:18px;height:18px}
+  .check.on{border-color:var(--gold-border);background:#fff3c4;font-weight:bold}
+  .quick{margin-top:14px;padding-top:10px;border-top:1px dashed #ddd}
+  .route{background:#fff8dc;border:1px solid var(--gold-border);border-radius:14px;padding:4px 12px;font-size:15px;cursor:pointer}
+  .route:hover{background:#ffeaa0}
+  .saved-row{display:grid;grid-template-columns:110px 1fr auto;gap:6px;margin:4px 0}
+  .saved-row input{min-width:0}
+  .modal{max-height:90vh;overflow:auto}
+
+  @media (max-width:720px){
+    body{font-size:16px}
+    .wrap{padding:8px 10px calc(16px + env(safe-area-inset-bottom))}
+    .tabs{margin-bottom:10px;padding-top:calc(6px + env(safe-area-inset-top))}
+    .tabs button{font-size:18px;padding:10px 6px}
+    .card{margin-bottom:12px}
+    .card-title{font-size:19px;padding:8px}
+    .card-title .side{position:static;transform:none;justify-content:center;margin-top:6px}
+    .card-body{padding:10px 12px}
+    .grid{grid-template-columns:1fr;gap:4px 0}
+    .grid > label{margin-top:8px}
+    .types label{padding:6px 14px}
+    input,select{font-size:16px}           /* 小於 16px iPhone 會自動放大畫面 */
+    .summary{grid-template-columns:1fr 1fr;gap:8px}
+    .sbox{padding:8px}
+    .sbox h3{font-size:15px}
+    .sbox .row{font-size:14px;gap:4px}
+    .monthnav{font-size:17px;gap:8px}
+    .subtabs{padding:8px 10px 0}
+    .subtabs button{font-size:16px}
+    /* 訂單表格改成一張張卡片 */
+    table,tbody,tr,td{display:block}
+    thead{display:none}
+    tr.date-row td{font-size:17px;padding:8px;border:none;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+    #list tr:not(.date-row){display:grid;grid-template-columns:62px 1fr auto;
+      grid-template-areas:"time addr addr" "time type money" "ops ops ops";
+      gap:4px 8px;padding:10px 10px 8px;border-bottom:1px solid #e3e3e3}
+    #list td{border:none;padding:0}
+    #list td.empty{padding:30px}
+    td.time{grid-area:time;font-size:20px;text-align:left;padding-top:2px!important}
+    td.addr{grid-area:addr;font-size:15px}
+    td.type{grid-area:type;text-align:left}
+    td.money{grid-area:money;text-align:right;white-space:normal;font-size:14px}
+    td.money br{display:none}
+    td.money span{margin-left:6px}
+    td.ops{grid-area:ops;text-align:right}
+    td.ops button{font-size:15px;padding:5px 12px}
+    td.time select,td.time input{font-size:16px;max-width:90px}
+    .mask{padding:8px;align-items:flex-start}
+    .modal{max-height:calc(100vh - 16px)}
+    .saved-row{grid-template-columns:84px 1fr auto}
+    .form-actions button{padding:8px 16px}
+  }
+  @media (max-width:360px){
+    .summary{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="tabs">
+    <button type="button" data-page="add">＋ 新增訂車</button>
+    <button type="button" data-page="list">訂車查詢</button>
+  </nav>
+
+  <section id="page-add" class="page">
+  <!-- 新增 / 編輯 -->
+  <div class="card">
+    <div class="card-title" id="formTitle">新增訂車</div>
+    <div class="card-body">
+      <div class="grid">
+        <label>車別</label>
+        <div class="types" id="typeBox">
+          <label><input type="radio" name="type" value="復康">復康</label>
+          <label><input type="radio" name="type" value="長照">長照</label>
+          <label><input type="radio" name="type" value="計程車">計程車</label>
+        </div>
+
+        <label for="fDate">日期</label>
+        <div><input type="date" id="fDate"></div>
+
+        <label for="fTime">時間</label>
+        <div id="timeBox"></div>
+
+        <label for="fFrom">出發</label>
+        <div>
+          <div class="addr-row">
+            <input id="fFrom" list="placeList" placeholder="例：100台北市中正區重慶南路一段122號》住家">
+            <button type="button" id="swapBtn" title="出發/抵達互換">⇅</button>
+          </div>
+        </div>
+
+        <label for="fTo">抵達</label>
+        <div class="addr-row">
+          <input id="fTo" list="placeList" placeholder="例：100台北市中正區中山南路7號》醫院">
+          <span style="width:42px"></span>
+        </div>
+
+        <label id="fareLabel" for="fFare">金額</label>
+        <div id="fareBox">
+          <input type="number" id="fFare" min="0" step="1" style="width:140px" inputmode="numeric"> 元
+          <span class="hint" id="fareHint"></span>
+        </div>
+
+        <label id="rtLabel">來回</label>
+        <div id="rtRow">
+          <label class="check"><input type="checkbox" id="fRound"> 預約來回</label>
+          <span class="hint" id="rtTotal"></span>
+        </div>
+
+        <label class="rtOnly" style="display:none">回程車別</label>
+        <div class="rtOnly" style="display:none">
+          <div class="types" id="rtTypeBox">
+            <label><input type="radio" name="rtType" value="復康">復康</label>
+            <label><input type="radio" name="rtType" value="長照">長照</label>
+            <label><input type="radio" name="rtType" value="計程車">計程車</label>
+          </div>
+          <div class="hint" id="rtRoute"></div>
+        </div>
+
+        <label class="rtOnly" style="display:none">回程時間</label>
+        <div class="rtOnly" style="display:none"><span id="rtTimeBox"></span></div>
+
+        <label id="rtFareLabel" style="display:none" for="rtFare">回程金額</label>
+        <div id="rtFareBox" style="display:none">
+          <input type="number" id="rtFare" min="0" step="1" style="width:140px" inputmode="numeric"> 元
+          <span class="hint" id="rtFareHint"></span>
+        </div>
+      </div>
+
+      <div class="quick">
+        <div class="hint">我的地址（點按鈕直接填入路線）：<button class="small" type="button" id="editAddrBtn">設定地址</button></div>
+        <div class="places" id="quickRoutes"></div>
+      </div>
+      <div class="hint" style="margin-top:10px">最近用過的地點（點一下填入出發，再點一下填入抵達）：</div>
+      <div class="places" id="placeChips"></div>
+      <datalist id="placeList"></datalist>
+
+      <div id="addMsg" class="add-msg" style="display:none"></div>
+      <div class="form-actions">
+        <button type="button" id="cancelEditBtn" style="display:none">取消編輯</button>
+        <button type="button" class="primary" id="saveBtn">確認新增</button>
+      </div>
+    </div>
+  </div>
+
+  </section>
+
+  <section id="page-list" class="page">
+  <!-- 總覽 -->
+  <div class="card">
+    <div class="card-title">本月總覽
+      <div class="side"><button class="small" id="syncBtn">☁ Google 同步</button><button class="small" id="settingBtn">設定</button></div>
+    </div>
+    <div class="card-body">
+      <div class="monthnav">
+        <button class="small" id="prevM">◀</button>
+        <b id="monthLabel"></b>
+        <button class="small" id="nextM">▶</button>
+        <button class="small" id="thisM">本月</button>
+      </div>
+      <div class="summary" id="summary"></div>
+    </div>
+  </div>
+
+  <!-- 列表 -->
+  <div class="card">
+    <div class="card-title">訂單總覽</div>
+    <div class="subtabs">
+      <button type="button" data-mode="todo">未完成 <span class="cnt" id="cntTodo"></span></button>
+      <button type="button" data-mode="done">已完成 <span class="cnt" id="cntDone"></span></button>
+    </div>
+    <div class="hint" id="listHint" style="text-align:center;padding:6px"></div>
+    <table>
+      <thead>
+        <tr><th>時間</th><th>上/下車地點</th><th>車別</th><th>補助/自費</th><th></th></tr>
+      </thead>
+      <tbody id="list"></tbody>
+    </table>
+  </div>
+
+  <div style="text-align:center;margin-bottom:30px">
+    <button id="exportBtn">匯出備份</button>
+    <button id="importBtn">匯入備份</button>
+    <input type="file" id="importFile" accept=".json" style="display:none">
+    <div class="hint" style="margin-top:6px" id="dataNote"></div>
+  </div>
+  </section>
+</div>
+
+<!-- 超過趟數警告 -->
+<div class="mask" id="warnMask">
+  <div class="modal">
+    <div class="card-title warn-title">⚠ 注意：當天趟數超過 2 趟</div>
+    <div class="card-body">
+      <div id="warnBody"></div>
+      <div class="form-actions">
+        <button id="warnCancel">取消</button>
+        <button class="primary" id="warnOk">確認新增</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Google 日曆同步 -->
+<div class="mask" id="syncMask">
+  <div class="modal">
+    <div class="card-title">☁ Google 同步</div>
+    <div class="card-body">
+      <p>① 每天早上在 iPhone 跳出「今日訂車」通知，日曆只放今天和之後的通知，過了的會自動刪掉。<br>② 訂單存到你的 Google，電腦和手機看到的是同一份。新增、修改、刪除時會自動同步。</p>
+      <div class="sync-status" id="syncStatus">尚未設定</div>
+
+      <div class="grid" style="margin-top:12px">
+        <label for="sMorning">每天通知</label>
+        <div><input type="time" id="sMorning"> <span class="hint">每天這個時間通知當天的訂車</span></div>
+        <label for="sSyncUrl">部署網址</label>
+        <div><input id="sSyncUrl" style="width:100%" placeholder="https://script.google.com/macros/s/…/exec"></div>
+      </div>
+
+      <details class="steps" id="step1">
+        <summary>步驟 1：建立 Google 同步程式（用電腦，只要做一次）</summary>
+        <ol>
+          <li>開啟 <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com 新專案</a>，登入你的 Google 帳號。</li>
+          <li>把編輯區原本的內容全部刪掉，按下面的「複製程式碼」，貼上，再按 💾 儲存。</li>
+          <li>上方函式選單選「<b>setup</b>」，按「▷ 執行」。第一次會要求授權：選你的帳號 →「進階」→「前往…（不安全）」→「允許」。<br><span class="hint">這是你自己的程式，所以 Google 會這樣提示。完成後 Google 日曆會多一個「訂車提醒」日曆。</span></li>
+          <li>右上角「部署」→「新增部署作業」→ 左邊齒輪選「網頁應用程式」。執行身分選「我」，誰可以存取選「<b>所有人</b>」，按「部署」。</li>
+          <li>複製「網頁應用程式網址」，貼到上面的「部署網址」，按「儲存並同步」。</li>
+        </ol>
+        <p class="hint"><b>以前已經部署過舊版？</b>貼上新程式碼、儲存後，按「部署」→「管理部署作業」→ ✏ 編輯 → 版本選「新版本」→「部署」，網址不變。</p>
+        <textarea id="gasText" readonly rows="6"></textarea>
+        <button class="small" id="copyGas">複製程式碼</button>
+        <span class="hint">程式碼裡有你專屬的密碼，請不要給別人。</span>
+      </details>
+
+      <details class="steps">
+        <summary>步驟 2：iPhone 設定（只要做一次）</summary>
+        <ol>
+          <li>App Store 安裝「Google 日曆」，登入同一個 Google 帳號。</li>
+          <li>開啟時允許「通知」。</li>
+          <li>點左上角 ☰，確認「訂車提醒」有打勾。</li>
+        </ol>
+        <p class="hint">不想裝 App 的話：iPhone「設定」→「行事曆」→「帳號」→ 加入 Google 帳號，內建行事曆也會出現「訂車提醒」。</p>
+      </details>
+
+      <details class="steps" id="stepPhone">
+        <summary>步驟 3：手機也要用（電腦、手機共用同一份訂單）</summary>
+        <div id="joinBox">
+          <p>把這個連結傳到手機（例如用 LINE 傳給自己），用手機打開就會自動連上、下載訂單：</p>
+          <div class="addr-row"><input id="joinLink" readonly><button class="small" id="copyJoin">複製連結</button></div>
+          <p class="hint">連結裡有你的密碼，只傳給自己。iPhone 在 Safari 按「分享」→「加入主畫面」，就能像 App 一樣打開。</p>
+        </div>
+        <p id="joinNoUrl" class="hint">先完成步驟 1，這裡才會出現連結。</p>
+        <p style="margin-top:10px">這台是手機？把電腦上複製的連結貼在這裡：</p>
+        <div class="addr-row"><input id="joinInput" placeholder="貼上連線連結"><button class="small" id="joinBtn">連線</button></div>
+        <p class="hint">加入主畫面後如果沒有資料，就在主畫面打開的這裡再貼一次。</p>
+      </details>
+
+      <div class="form-actions">
+        <button id="syncClose">關閉</button>
+        <button class="primary" id="syncSave">儲存並同步</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="text/plain" id="gasCode">
+// ===== 訂車記錄 → Google 同步程式（日曆通知＋電腦手機共用資料）=====
+// 這段程式由「訂車記錄」網頁產生，請整段貼上，不要修改。
+var KEY = '__KEY__';
+var CAL_NAME = '訂車提醒';
+var TZ = 'Asia/Taipei';
+
+// 第一次：在上方函式選單選「setup」，按「執行」，完成授權。
+function setup() {
+  getCal_();
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'dailyCleanup') ScriptApp.deleteTrigger(t);
+  });
+  // 每天凌晨把已經過去的通知刪掉
+  ScriptApp.newTrigger('dailyCleanup').timeBased().everyDays(1).atHour(1).inTimezone(TZ).create();
+  dailyCleanup();
+  Logger.log('設定完成，已建立日曆「' + CAL_NAME + '」');
+}
+
+function dailyCleanup() {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try { sync_(null); } finally { lock.releaseLock(); }
+}
+
+// 網頁送資料過來
+function doPost(e) {
+  var props = PropertiesService.getScriptProperties();
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var body = JSON.parse(e.postData.contents);
+    if (body.key !== KEY) return out_({ ok: false, error: 'wrong key' });
+    if (body.data) saveData_(mergeData(loadData_(), body.data)); // 合併電腦、手機的訂單
+    var r = sync_({ morning: body.morning || '07:30', days: body.days || [] });
+    props.setProperty('updated', String(body.sent || ''));
+    props.setProperty('result', JSON.stringify(r));
+    return out_({ ok: true, result: r });
+  } catch (err) {
+    props.setProperty('result', JSON.stringify({ error: String(err) }));
+    return out_({ ok: false, error: String(err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// 網頁查詢同步結果
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  if (p.k !== KEY) return out_({ ok: false, error: 'forbidden' });
+  var props = PropertiesService.getScriptProperties();
+  var data = null;
+  try { data = loadData_(); } catch (err) {}
+  return out_({ ok: true, updated: props.getProperty('updated'), result: JSON.parse(props.getProperty('result') || 'null'), data: data });
+}
+
+// 共用資料壓縮後分段存在指令碼屬性（dn = 段數，dc_0、dc_1…）
+function loadData_() {
+  var p = PropertiesService.getScriptProperties();
+  var n = Number(p.getProperty('dn') || 0);
+  if (!n) return null;
+  var s = '';
+  for (var i = 0; i < n; i++) s += p.getProperty('dc_' + i) || '';
+  var blob = Utilities.newBlob(Utilities.base64Decode(s), 'application/x-gzip');
+  return JSON.parse(Utilities.ungzip(blob).getDataAsString('UTF-8'));
+}
+
+function saveData_(d) {
+  var p = PropertiesService.getScriptProperties();
+  var b64 = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(d), 'application/json')).getBytes());
+  var old = Number(p.getProperty('dn') || 0), set = {}, n = 0;
+  for (var i = 0; i < b64.length; i += 8000) set['dc_' + (n++)] = b64.slice(i, i + 8000);
+  set.dn = String(n);
+  p.setProperties(set);
+  for (var j = n; j < old; j++) p.deleteProperty('dc_' + j);
+}
+
+// 合併兩份資料：每一趟取最後修改的；刪除過的不再出現；設定取較新的
+__MERGE__
+
+// data 為 null 時只刪除過期的通知
+function sync_(data) {
+  var props = PropertiesService.getScriptProperties();
+  var cal = getCal_();
+  var today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  var r = { created: 0, updated: 0, removed: 0, kept: 0 };
+
+  // 目前已建立的通知：屬性 d_日期 = 事件ID|內容摘要
+  var have = {};
+  props.getKeys().forEach(function (k) {
+    if (k.indexOf('d_') === 0) {
+      var v = props.getProperty(k).split('|');
+      have[k.slice(2)] = { id: v[0], h: v[1] };
+    }
+  });
+
+  var want = {};
+  if (data) {
+    data.days.forEach(function (d) { if (d.date >= today) want[d.date] = d; });
+  } else {
+    Object.keys(have).forEach(function (date) { if (date >= today) want[date] = null; }); // null = 保留不動
+  }
+
+  // 刪除：已經過去的、或網頁上已沒有訂單的日子
+  Object.keys(have).forEach(function (date) {
+    if (!(date in want)) {
+      delEvent_(cal, have[date].id);
+      props.deleteProperty('d_' + date);
+      r.removed++;
+    }
+  });
+
+  // 新增或更新
+  Object.keys(want).forEach(function (date) {
+    var d = want[date];
+    if (!d) { r.kept++; return; }
+    var morning = data.morning;
+    var h = hash_(morning + '\n' + d.title + '\n' + d.detail);
+    var old = have[date];
+    if (old && old.h === h && findEvent_(cal, old.id)) { r.kept++; return; }
+    if (old) { delEvent_(cal, old.id); r.updated++; } else { r.created++; }
+    var start = new Date(date + 'T' + morning + ':00+08:00');
+    var end = new Date(start.getTime() + 15 * 60000);
+    var ev = cal.createEvent(d.title, start, end, { description: d.detail });
+    ev.removeAllReminders();
+    ev.addPopupReminder(0); // 準時跳通知
+    props.setProperty('d_' + date, ev.getId() + '|' + h);
+  });
+  return r;
+}
+
+function getCal_() {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty('calId');
+  var cal = id ? CalendarApp.getCalendarById(id) : null;
+  if (!cal) {
+    cal = CalendarApp.getCalendarsByName(CAL_NAME)[0] ||
+          CalendarApp.createCalendar(CAL_NAME, { timeZone: TZ, color: CalendarApp.Color.YELLOW });
+    props.setProperty('calId', cal.getId());
+  }
+  return cal;
+}
+
+function findEvent_(cal, id) {
+  try { return cal.getEventById(id); } catch (e) { return null; }
+}
+
+function delEvent_(cal, id) {
+  var ev = findEvent_(cal, id);
+  if (ev) { try { ev.deleteEvent(); } catch (e) {} }
+}
+
+function hash_(s) {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, s, Utilities.Charset.UTF_8);
+  return Utilities.base64Encode(bytes);
+}
+
+function out_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+</script>
+
+<!-- 設定 -->
+<div class="mask" id="setMask">
+  <div class="modal">
+    <div class="card-title">設定</div>
+    <div class="card-body">
+      <div class="grid">
+        <label>長照每月補助</label>
+        <div><input type="number" id="sBudget" min="0" style="width:140px"> 元</div>
+        <label>復康補助趟數</label>
+        <div><input type="number" id="sFkCount" min="0" style="width:140px"> 趟</div>
+      </div>
+      <p style="margin:16px 0 6px"><b>我的地址</b> <span class="hint">（名稱＋地址，例如住家、上課地點）</span></p>
+      <div id="savedManage"></div>
+      <button class="small" id="addSavedBtn" style="margin-top:6px">＋ 新增地址</button>
+      <p class="hint" style="margin-top:16px">最近用過的地點：</p>
+      <div id="placeManage"></div>
+      <div class="form-actions">
+        <button id="setClose">取消</button>
+        <button class="primary" id="setSave">儲存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEY = 'carBookingData_v1';
+const TYPES = { '復康':{step:15,cls:'b-fk'}, '長照':{step:10,cls:'b-cz'}, '計程車':{step:0,cls:'b-tx'} };
+const STATUS = ['預約','完成','取消'];
+
+let data = load();
+let snap = snapshotOf(data);   // 上次儲存時的樣子，用來找出改了哪些
+let editingId = null;
+let listMode = 'todo';   // todo = 未完成（還沒到的）, done = 已完成（時間已過）
+let inlineId = null;     // 列表上正在改時間的那一趟
+let viewMonth = ymOf(todayStr());
+
+function defaults(){
+  return { settings:{budget:1840, fkCount:8}, trips:[], places:[],
+           saved:[{name:'住家',addr:''},{name:'上課地點',addr:''}] };
+}
+function load(){
+  let d=null;
+  try{ d = JSON.parse(localStorage.getItem(KEY)); }catch(e){}
+  return fixData(d && Array.isArray(d.trips) ? Object.assign(defaults(), d) : defaults());
+}
+/* 地址去掉多餘空格：中文字、數字、符號旁的空格都拿掉，英文單字之間保留一個 */
+function normAddr(p){
+  return String(p??'').replace(/[\s\u3000]+/g,' ').trim()
+    .replace(/ (?=[^\x00-\x7f])|(?<=[^\x00-\x7f]) /g,'');
+}
+function fixData(d){
+  d.deleted = d.deleted || {}; d.mt = d.mt || 0;
+  (d.trips||[]).forEach(t=>{ t.from=normAddr(t.from); t.to=normAddr(t.to); });
+  d.places=(d.places||[]).map(normAddr).filter((v,i,a)=>v && a.indexOf(v)===i);
+  (d.saved||[]).forEach(o=>{ o.addr=normAddr(o.addr); });
+  d.settings = Object.assign({budget:1840, fkCount:8, morning:'07:30', syncUrl:'', syncKey:''}, d.settings);
+  if(!d.settings.syncKey){
+    const a=new Uint8Array(15); crypto.getRandomValues(a);
+    d.settings.syncKey=[...a].map(x=>x.toString(36).padStart(2,'0')).join('').slice(0,24);
+  }
+  return d;
+}
+function save(){ stamp(); localStorage.setItem(KEY, JSON.stringify(data)); scheduleSync(); }
+
+/* ---------- 電腦、手機共用：記下每一趟的修改時間 ---------- */
+function metaOf(d){ const s=d.settings; return {budget:s.budget, fkCount:s.fkCount, morning:s.morning, saved:d.saved, places:d.places}; }
+function tripKey(t){ const {mt, ...rest}=t; return JSON.stringify(rest); }
+function snapshotOf(d){ const trips={}; d.trips.forEach(t=>trips[t.id]=tripKey(t)); return {meta:JSON.stringify(metaOf(d)), trips}; }
+function stamp(){
+  const now=Date.now(), ids=new Set();
+  data.trips.forEach(t=>{ ids.add(t.id); if(snap.trips[t.id]!==tripKey(t)) t.mt=now; });
+  Object.keys(snap.trips).forEach(id=>{ if(!ids.has(id)) data.deleted[id]=now; });
+  if(JSON.stringify(metaOf(data))!==snap.meta) data.mt=now;
+  snap=snapshotOf(data);
+}
+function wireOf(d){ return {mt:d.mt||0, meta:metaOf(d), trips:d.trips, deleted:d.deleted||{}}; }
+function canon(w){ return JSON.stringify([w.mt, w.meta, [...w.trips].sort((a,b)=>a.id<b.id?-1:1), Object.entries(w.deleted||{}).sort()]); }
+function applyWire(w){
+  data.trips=w.trips; data.deleted=w.deleted||{}; data.mt=w.mt||0;
+  if(w.meta){ const m=w.meta;
+    Object.assign(data.settings,{budget:m.budget, fkCount:m.fkCount, morning:m.morning||data.settings.morning});
+    data.saved=m.saved||[]; data.places=m.places||[]; }
+  fixData(data); snap=snapshotOf(data);
+  localStorage.setItem(KEY, JSON.stringify(data));
+}
+// 這個函式也會放進 Google 同步程式裡，兩邊用同一套規則
+function mergeData(a, b) {
+  a = a || {}; b = b || {};
+  var del = {}, trips = {}, out = [], k, id;
+  [a.deleted || {}, b.deleted || {}].forEach(function (d) { for (k in d) if (!(del[k] >= d[k])) del[k] = d[k]; });
+  [a.trips || [], b.trips || []].forEach(function (list) {
+    list.forEach(function (t) { var o = trips[t.id]; if (!o || (t.mt || 0) > (o.mt || 0)) trips[t.id] = t; });
+  });
+  for (id in trips) if (!(del[id] >= (trips[id].mt || 0))) out.push(trips[id]);
+  var cut = Date.now() - 90 * 864e5;
+  for (k in del) if (del[k] < cut) delete del[k];
+  var newer = (b.mt || 0) > (a.mt || 0) ? b : a;
+  return { mt: newer.mt || 0, meta: newer.meta || a.meta || b.meta || null, trips: out, deleted: del };
+}
+
+function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function pad(n){ return String(n).padStart(2,'0'); }
+function ymOf(date){ return date.slice(0,7); }
+function esc(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function toMin(t){ const [h,m]=t.split(':').map(Number); return h*60+m; }
+function fromMin(m){ m=Math.max(0,Math.min(m,23*60+59)); return pad(Math.floor(m/60))+':'+pad(m%60); }
+const WEEK = ['日','一','二','三','四','五','六'];
+
+/* ---------- 時間選擇 ---------- */
+function timeControl(type, value, id, noHint){
+  const step = TYPES[type].step;
+  if(!step){
+    return `<input type="time" id="${id}" value="${esc(value||'08:30')}">`;
+  }
+  // 依班距吸附到最近時間
+  let v = value ? fromMin(Math.round(toMin(value)/step)*step) : '08:30';
+  let opts='';
+  for(let m=5*60; m<=23*60; m+=step){
+    const t=fromMin(m);
+    opts += `<option${t===v?' selected':''}>${t}</option>`;
+  }
+  return `<select id="${id}">${opts}</select>` + (noHint ? '' : ` <span class="hint">${type}每 ${step} 分一班</span>`);
+}
+
+/* ---------- 表單 ---------- */
+const $ = id => document.getElementById(id);
+
+function currentType(){ const r=document.querySelector('input[name=type]:checked'); return r?r.value:'復康'; }
+function setType(type, keepTime, keepRtTime){
+  document.querySelectorAll('#typeBox label').forEach(l=>{
+    const inp=l.querySelector('input'); inp.checked = inp.value===type; l.classList.toggle('on', inp.checked);
+  });
+  const oldT = keepTime ?? ($('fTime') ? $('fTime').value : null);
+  $('timeBox').innerHTML = timeControl(type, oldT, 'fTime');
+  if(!rtManual) setRtType(type, keepRtTime);
+  // 金額欄
+  const fareRow = type!=='復康';
+  $('fareLabel').style.display = $('fareBox').style.display = fareRow ? '' : 'none';
+  $('fareHint').textContent = type==='長照' ? '（必填，單趟金額，從每月補助扣除）' : '（選填，單趟金額，全額自費）';
+  updateRound();
+}
+document.querySelectorAll('#typeBox input').forEach(inp=>inp.addEventListener('change',()=>setType(inp.value)));
+
+/* 來回 */
+let rtManual = false;   // 使用者自己選過回程車別後，就不再跟著去程變動
+function currentRtType(){ const r=document.querySelector('input[name=rtType]:checked'); return r?r.value:currentType(); }
+function setRtType(type, keepTime){
+  document.querySelectorAll('#rtTypeBox label').forEach(l=>{
+    const inp=l.querySelector('input'); inp.checked = inp.value===type; l.classList.toggle('on', inp.checked);
+  });
+  const old = keepTime ?? ($('rtTime') ? $('rtTime').value : '17:30');
+  $('rtTimeBox').innerHTML = timeControl(type, old, 'rtTime');
+  updateRound();
+}
+document.querySelectorAll('#rtTypeBox input').forEach(inp=>inp.addEventListener('change',()=>{ rtManual=true; setRtType(inp.value); }));
+// 回程金額：同車別 → 金額 ×2；不同車別 → 另外填回程金額
+function rtFareSeparate(){ const rt=currentRtType(); return rt!=='復康' && rt!==currentType(); }
+function updateRound(){
+  const on = $('fRound').checked && !editingId;
+  $('fRound').closest('.check').classList.toggle('on', on);
+  $('rtLabel').style.display = $('rtRow').style.display = editingId ? 'none' : '';
+  document.querySelectorAll('.rtOnly').forEach(e=>e.style.display = on ? '' : 'none');
+  const sep = on && rtFareSeparate();
+  $('rtFareLabel').style.display = $('rtFareBox').style.display = sep ? '' : 'none';
+  $('rtFareHint').textContent = currentRtType()==='長照' ? '（必填，從每月補助扣除）' : '（選填，全額自費）';
+  const type=currentType(), rt=currentRtType();
+  const fare = type==='復康' || $('fFare').value==='' ? null : Number($('fFare').value);
+  let txt='';
+  if(on){
+    if(type===rt){ if(fare!=null) txt=`來回共 ${money(fare*2)} 元（${money(fare)} × 2）`; }
+    else{
+      const rf = rt==='復康' || $('rtFare').value==='' ? null : Number($('rtFare').value);
+      if(fare!=null || rf!=null) txt=`去程 ${type} ${fare!=null?money(fare)+' 元':''}＋回程 ${rt} ${rf!=null?money(rf)+' 元':''}`;
+    }
+  }
+  $('rtTotal').textContent = txt;
+  const f=$('fFrom').value.trim(), t=$('fTo').value.trim();
+  $('rtRoute').textContent = (f||t) ? `回程：${shortName(t)||'?'} ➜ ${shortName(f)||'?'}` : '';
+}
+['fRound','fFare','fFrom','fTo','rtFare'].forEach(id=>$(id).addEventListener('input',updateRound));
+$('fRound').addEventListener('change',updateRound);
+
+$('swapBtn').onclick = ()=>{ const a=$('fFrom').value; $('fFrom').value=$('fTo').value; $('fTo').value=a; updateRound(); };
+
+function resetForm(){
+  editingId=null;
+  $('formTitle').textContent='新增訂車';
+  $('saveBtn').textContent='確認新增';
+  $('cancelEditBtn').style.display='none';
+  $('fFare').value='';
+  $('fRound').checked=false;
+  $('rtFare').value='';
+  rtManual=false; setRtType(currentType());
+}
+$('cancelEditBtn').onclick = ()=>{ resetForm(); $('fFrom').value=''; $('fTo').value=''; updateRound(); showPage('list'); };
+
+$('saveBtn').onclick = ()=>{
+  $('addMsg').style.display='none';
+  const type=currentType();
+  const trip = {
+    date:$('fDate').value, time:$('fTime').value, type,
+    from:normAddr($('fFrom').value), to:normAddr($('fTo').value),
+    fare: type==='復康' ? null : ($('fFare').value===''?null:Number($('fFare').value)),
+  };
+  if(!trip.date) return alert('請選擇日期');
+  if(!trip.time) return alert('請選擇時間');
+  if(!trip.from || !trip.to) return alert('請填寫出發與抵達地點');
+  if(type==='長照' && (trip.fare==null || trip.fare<0)) return alert('長照請輸入金額');
+  const round = $('fRound').checked && !editingId;
+  const rtTime = $('rtTime').value, rtType = currentRtType();
+  let rtFare = null;
+  if(round){
+    if(!rtTime) return alert('請選擇回程時間');
+    if(rtType==='復康') rtFare=null;
+    else if(rtType===type) rtFare=trip.fare;
+    else rtFare = $('rtFare').value==='' ? null : Number($('rtFare').value);
+    if(rtType==='長照' && rtFare==null) return alert('回程是長照，請輸入回程金額');
+    if(toMin(rtTime) <= toMin(trip.time) && !confirm('回程時間比去程早，確定嗎？')) return;
+  }
+  // 當天長照＋復康超過 2 趟 → 先警告
+  const LIMIT=2, counted=t=>t.type==='長照'||t.type==='復康';
+  const newOnes=[{time:trip.time,type,from:trip.from,to:trip.to}];
+  if(round) newOnes.push({time:rtTime,type:rtType,from:trip.to,to:trip.from});
+  const existing=data.trips.filter(t=>t.date===trip.date && t.id!==editingId && t.status!=='取消' && counted(t));
+  const adding=newOnes.filter(counted);
+  const total=existing.length+adding.length;
+  const commit=()=>commitSave(trip, round, rtTime, rtType, rtFare);
+  if(adding.length && total>LIMIT){
+    const rows=[...existing.map(t=>({...t,isNew:false})), ...adding.map(t=>({...t,isNew:true}))]
+      .sort((a,b)=>a.time.localeCompare(b.time))
+      .map(t=>`<li class="${t.isNew?'new':''}">${esc(t.time)}　<span class="badge ${TYPES[t.type].cls}">${t.type}</span>　${esc(shortName(t.from))} ➜ ${esc(shortName(t.to))}${t.isNew?'　（這次新增）':''}</li>`).join('');
+    $('warnBody').innerHTML = `<p><b>${trip.date}</b> 長照＋復康將會有 <b style="color:#d22">${total} 趟</b>，超過一天 ${LIMIT} 趟。</p>
+      <ul class="warn-list">${rows}</ul><p>確定還要${editingId?'儲存':'新增'}嗎？</p>`;
+    $('warnOk').textContent = editingId ? '確認儲存' : '確認新增';
+    $('warnOk').onclick=()=>{ $('warnMask').classList.remove('show'); commit(); };
+    $('warnMask').classList.add('show');
+    return;
+  }
+  commit();
+};
+$('warnCancel').onclick=()=>$('warnMask').classList.remove('show');
+
+function commitSave(trip, round, rtTime, rtType, rtFare){
+  const type=trip.type;
+  rememberPlace(trip.from); rememberPlace(trip.to);
+
+  if(editingId){
+    const t=data.trips.find(x=>x.id===editingId);
+    Object.assign(t, trip);
+    save(); resetForm(); viewMonth=ymOf(trip.date); render();
+    showPage('list');
+    return;
+  }
+  const now=Date.now();
+  data.trips.push(Object.assign({}, trip, {id:uid(), status:'預約', carNo:'', created:now}));
+  if(round){
+    data.trips.push(Object.assign({}, trip, {id:uid(), time:rtTime, type:rtType, fare:rtFare, from:trip.to, to:trip.from,
+      status:'預約', carNo:'', created:now+1}));
+  }
+  save(); viewMonth=ymOf(trip.date); render();
+  const msg = round ? `已新增 ${trip.date} 來回 2 趟：${trip.time} 去（${type}）、${rtTime} 回（${rtType}）` : `已新增 ${trip.date} ${trip.time}（${type}）`;
+  $('addMsg').innerHTML = '✔ '+esc(msg)+'<a id="goList">到訂車查詢查看 ›</a>';
+  $('addMsg').style.display='';
+  $('goList').onclick=()=>{ $('addMsg').style.display='none'; showPage('list'); };
+};
+
+/* ---------- 我的地址 ---------- */
+function savedList(){ return (data.saved||[]).filter(s=>s.addr && s.addr.trim()); }
+function placeName(p, list){ const o=(list||savedList()).find(x=>x.addr && normAddr(x.addr)===p); return o ? o.name : ''; }
+function fillRoute(from,to){ $('fFrom').value=from; $('fTo').value=to; updateRound(); }
+function renderQuick(){
+  const s=savedList();
+  let html='';
+  if(!s.length){
+    html='<span class="hint">尚未設定，按「設定地址」填入住家、上課地點的地址</span>';
+  }else{
+    const home=s[0];
+    // 第一個地址（住家）與其他地址的去／回路線
+    s.slice(1).forEach((o,i)=>{
+      html+=`<span class="route" data-r="${i+1},0">${esc(home.name)} ➜ ${esc(o.name)}</span>`;
+      html+=`<span class="route" data-r="0,${i+1}">${esc(o.name)} ➜ ${esc(home.name)}</span>`;
+    });
+    // 單一地址：依序填入出發、抵達
+    s.forEach((o,i)=>{ html+=`<span class="chip" data-s="${i}" title="${esc(o.addr)}">${esc(o.name)}</span>`; });
+  }
+  $('quickRoutes').innerHTML=html;
+  $('quickRoutes').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{
+    const [a,c]=b.dataset.r.split(',').map(Number);
+    // data-r="目的地,出發地"
+    fillRoute(s[c].addr, s[a].addr);
+  });
+  $('quickRoutes').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>fillChip(s[b.dataset.s].addr));
+}
+function fillChip(p){
+  if(!$('fFrom').value) $('fFrom').value=p;
+  else if(!$('fTo').value) $('fTo').value=p;
+  else { $('fFrom').value=p; $('fTo').value=''; }
+  updateRound();
+}
+$('editAddrBtn').onclick=()=>$('settingBtn').click();
+
+/* ---------- 常用地點 ---------- */
+function rememberPlace(p){
+  if(!p) return;
+  data.places = [p, ...data.places.filter(x=>x!==p)].slice(0,30);
+}
+function renderPlaces(){
+  const all=[...savedList().map(o=>o.addr), ...data.places].filter((v,i,a)=>a.indexOf(v)===i);
+  $('placeList').innerHTML = all.map(p=>`<option value="${esc(p)}">${esc(placeName(p))}</option>`).join('');
+  renderQuick();
+  $('placeChips').innerHTML = data.places.length
+    ? data.places.map((p,i)=>`<span class="chip" data-i="${i}">${esc(shortName(p))}${placeName(p)?`<span class="pname">${esc(placeName(p))}</span>`:''}</span>`).join('')
+    : '<span class="hint">（輸入過的地點會自動記住）</span>';
+  $('placeChips').querySelectorAll('.chip').forEach(c=>c.onclick=()=>fillChip(data.places[c.dataset.i]));
+}
+function shortName(p){ const i=p.indexOf('》'); return i>=0 ? p.slice(i+1).trim()||p : p; }
+
+/* ---------- 計算 ---------- */
+function computeMonth(ym){
+  const list = data.trips.filter(t=>ymOf(t.date)===ym)
+    .sort((a,b)=> (a.date+a.time).localeCompare(b.date+b.time) || a.created-b.created);
+  const budget = Number(data.settings.budget)||0;
+  const fkMax = Number(data.settings.fkCount)||0;
+  let remain = budget, fkN=0;
+  const info = {};
+  const sum = { czCount:0, czFare:0, czSub:0, czSelf:0, fkCount:0, fkSub:0, txCount:0, txFare:0, budget, fkMax };
+  for(const t of list){
+    if(t.status==='取消'){ info[t.id]={cancel:true}; continue; }
+    if(t.type==='長照'){
+      const fare=Number(t.fare)||0, sub=Math.min(fare,remain), self=fare-sub;
+      remain-=sub;
+      info[t.id]={fare,sub,self};
+      sum.czCount++; sum.czFare+=fare; sum.czSub+=sub; sum.czSelf+=self;
+    }else if(t.type==='復康'){
+      fkN++;
+      info[t.id]={fkNo: fkN<=fkMax ? fkN : null};
+      sum.fkCount++; if(fkN<=fkMax) sum.fkSub++;
+    }else{
+      const fare=Number(t.fare)||0;
+      info[t.id]={fare,self:fare};
+      sum.txCount++; sum.txFare+=fare;
+    }
+  }
+  sum.remain=remain;
+  return {list, info, sum};
+}
+
+/* ---------- 畫面 ---------- */
+function fmtAddr(p){
+  const i=p.indexOf('》'), nm=placeName(p);
+  const tag=nm?`<span class="pname">${esc(nm)}</span>`:'';
+  if(i<0) return esc(p)+tag;
+  return esc(p.slice(0,i))+'<span class="arrow">》</span>'+esc(p.slice(i+1))+tag;
+}
+function addrText(p){ const nm=placeName(p); return nm ? `${p}（${nm}）` : p; }
+function money(n){ return n.toLocaleString(); }
+
+function render(){
+  renderPlaces();
+  const [y,m]=viewMonth.split('-');
+  $('monthLabel').textContent = `${y} 年 ${Number(m)} 月`;
+  const {list, info, sum} = computeMonth(viewMonth);
+
+  const pct = sum.budget ? Math.round(sum.remain/sum.budget*100) : 0;
+  $('summary').innerHTML = `
+    <div class="sbox"><h3><span class="badge b-cz">長照</span> 補助額度</h3>
+      <div class="row"><span>每月補助</span><b>${money(sum.budget)}</b></div>
+      <div class="row"><span>已用補助（${sum.czCount} 趟）</span><b class="sub">${money(sum.czSub)}</b></div>
+      <div class="row"><span>剩餘補助</span><b>${money(sum.remain)}</b></div>
+      <div class="row"><span>自費</span><b class="${sum.czSelf?'self':''}">${money(sum.czSelf)}</b></div>
+      <div class="bar"><div style="width:${pct}%;${pct<15?'background:#d22':''}"></div></div>
+    </div>
+    <div class="sbox"><h3><span class="badge b-fk">復康</span> 補助趟數</h3>
+      <div class="row"><span>本月搭乘</span><b>${sum.fkCount} 趟</b></div>
+      <div class="row"><span>補助趟數</span><b class="sub">${sum.fkSub} / ${sum.fkMax}</b></div>
+      <div class="row"><span>剩餘補助趟數</span><b>${Math.max(0,sum.fkMax-sum.fkSub)}</b></div>
+      <div class="bar"><div style="width:${sum.fkMax?Math.round((sum.fkMax-sum.fkSub)/sum.fkMax*100):0}%"></div></div>
+    </div>
+    <div class="sbox"><h3><span class="badge b-tx">計程車</span></h3>
+      <div class="row"><span>本月搭乘</span><b>${sum.txCount} 趟</b></div>
+      <div class="row"><span>自費</span><b class="${sum.txFare?'self':''}">${money(sum.txFare)}</b></div>
+    </div>
+    <div class="sbox"><h3>本月自費合計</h3>
+      <div style="font-size:30px;text-align:center;margin-top:10px" class="${sum.czSelf+sum.txFare?'self':''}">${money(sum.czSelf+sum.txFare)} 元</div>
+      <div class="hint" style="text-align:center">長照自費 + 計程車（復康未計入）</div>
+    </div>`;
+
+  renderList();
+}
+
+// 今天的訂單整天都算「未完成」，到明天才移到「已完成」
+function isDone(t){ return t.date < todayStr(); }
+// 每一趟的補助資訊（依各自月份計算）
+function allInfo(){
+  const months=[...new Set(data.trips.map(t=>ymOf(t.date)))];
+  return Object.assign({}, ...months.map(m=>computeMonth(m).info));
+}
+function renderList(){
+  const info=allInfo();
+  const byTime=(a,b)=>(a.date+a.time).localeCompare(b.date+b.time) || a.created-b.created;
+  const todo=data.trips.filter(t=>!isDone(t)).sort(byTime);
+  const doneMonth=data.trips.filter(t=>isDone(t) && ymOf(t.date)===viewMonth)
+    .sort((a,b)=> b.date.localeCompare(a.date) || byTime(a,b));   // 日期新的在上面
+  $('cntTodo').textContent=todo.length;
+  $('cntDone').textContent=doneMonth.length;
+  document.querySelectorAll('.subtabs button').forEach(b=>b.classList.toggle('on', b.dataset.mode===listMode));
+  const [y,m]=viewMonth.split('-');
+  $('listHint').textContent = listMode==='todo'
+    ? '顯示今天以後的所有訂單'
+    : `顯示 ${y} 年 ${Number(m)} 月今天以前的訂單（用上方 ◀ ▶ 切換月份）`;
+  const list = listMode==='todo' ? todo : doneMonth;
+  if(!list.length){
+    $('list').innerHTML = `<tr><td colspan="5" class="empty">${listMode==='todo'?'目前沒有未完成的訂單':'這個月沒有已完成的訂單'}</td></tr>`;
+    return;
+  }
+  const today=todayStr();
+  let html='', lastDate='';
+  for(const t of list){
+    if(t.date!==lastDate){
+      lastDate=t.date;
+      const w=WEEK[new Date(t.date+'T00:00').getDay()];
+      html += `<tr class="date-row${t.date===today?' today':''}"><td colspan="5">${t.date}（${w}）${t.date===today?'　今天':''}</td></tr>`;
+    }
+    const inf=info[t.id]||{};
+    let mcell='';
+    if(inf.cancel) mcell='<span class="zero">已取消</span>';
+    else if(t.type==='長照') mcell =
+      `金額 ${money(inf.fare)}<br><span class="${inf.sub?'sub':'zero'}">補助 ${money(inf.sub)}</span><br><span class="${inf.self?'self':'zero'}">自費 ${money(inf.self)}</span>`;
+    else if(t.type==='復康') mcell = inf.fkNo ? `<span class="sub"><b>補助${inf.fkNo}</b></span>` : '';
+    else mcell = inf.fare ? `<span class="self">自費 ${money(inf.fare)}</span>` : '<span class="zero">—</span>';
+
+    html += `<tr class="${t.status==='取消'?'cancel':''}">
+      <td class="time">${t.id===inlineId ? timeControl(t.type, t.time, 'inlineTime', true)
+          : `<span class="time-edit" data-act="edit" data-id="${t.id}" title="點一下修改時間">${esc(t.time)}</span>`}</td>
+      <td class="addr"><div><span class="tag up">上</span>${fmtAddr(t.from)}</div><div><span class="tag down">下</span>${fmtAddr(t.to)}</div></td>
+      <td class="type"><span class="badge ${TYPES[t.type].cls}">${t.type}</span></td>
+      <td class="money">${mcell}</td>
+      <td class="ops">
+${t.id===inlineId ? `
+        <button class="small primary" data-act="saveTime" data-id="${t.id}">儲存</button>
+        <button class="small" data-act="cancelTime" data-id="${t.id}">取消</button>
+        <button class="small" data-act="full" data-id="${t.id}" title="在上方表單修改日期、地點、金額">改其他</button>` : `
+        <button class="small" data-act="edit" data-id="${t.id}">編輯</button>
+        <button class="small" data-act="copy" data-id="${t.id}" title="複製到表單，改日期即可再訂">複製</button>
+        <button class="small danger" data-act="del" data-id="${t.id}">刪除</button>`}
+      </td></tr>`;
+  }
+  $('list').innerHTML = html;
+}
+
+$('list').addEventListener('click', e=>{
+  const el=e.target.closest('[data-act]'); if(!el) return;
+  const t=data.trips.find(x=>x.id===el.dataset.id); if(!t) return;
+  const act=el.dataset.act;
+  if(act==='edit'){                       // 就地修改時間
+    inlineId=t.id; render();
+    const sel=$('inlineTime'); if(sel){ sel.focus(); }
+    return;
+  }
+  if(act==='saveTime'){
+    const v=$('inlineTime').value;
+    if(!v) return alert('請選擇時間');
+    t.time=v; inlineId=null; save(); render();
+    return;
+  }
+  if(act==='cancelTime'){ inlineId=null; render(); return; }
+  if(act==='del'){
+    if(confirm(`確定刪除 ${t.date} ${t.time} 這一趟？`)){ data.trips=data.trips.filter(x=>x!==t); save(); render(); }
+  }
+  if(act==='full' || act==='copy'){
+    inlineId=null; render();
+    resetForm();
+    if(act==='full'){
+      editingId=t.id;
+      $('formTitle').textContent='編輯訂車';
+      $('saveBtn').textContent='儲存修改';
+      $('cancelEditBtn').style.display='';
+    }
+    $('fDate').value=t.date; $('fFrom').value=t.from; $('fTo').value=t.to;
+    $('fFare').value=t.fare??'';
+    setType(t.type, t.time);
+    $('addMsg').style.display='none';
+    showPage('add');
+  }
+});
+
+$('list').addEventListener('keydown', e=>{
+  if(e.target.id!=='inlineTime') return;
+  if(e.key==='Enter'){ e.preventDefault(); $('list').querySelector('[data-act=saveTime]').click(); }
+  if(e.key==='Escape'){ inlineId=null; render(); }
+});
+
+/* ---------- 月份 ---------- */
+function shiftMonth(n){
+  const [y,m]=viewMonth.split('-').map(Number);
+  const d=new Date(y,m-1+n,1);
+  viewMonth=d.getFullYear()+'-'+pad(d.getMonth()+1); render();
+}
+$('prevM').onclick=()=>shiftMonth(-1);
+$('nextM').onclick=()=>shiftMonth(1);
+$('thisM').onclick=()=>{ viewMonth=ymOf(todayStr()); render(); };
+
+/* ---------- 設定 ---------- */
+let namingPlace=-1;
+function renderPlaceManage(){
+  $('placeManage').innerHTML = data.places.length ? data.places.map((p,i)=>{
+    const nm=placeName(p, savedDraft);
+    return `<div class="pm-row"><span class="pm-addr">${esc(p)}${nm?`<span class="pname">${esc(nm)}</span>`:''}</span>
+      ${nm?'':`<button class="small" data-save="${i}">儲存地址</button>`}<button class="small danger" data-del="${i}">移除</button>
+      ${namingPlace===i?`<div class="pm-name"><input id="pmName" placeholder="幫這個地址取名稱，例：醫院、復健中心"><button class="small primary" id="pmOk">確定</button><button class="small" id="pmCancel">取消</button></div>`:''}</div>`;
+  }).join('') : '<span class="hint">尚無</span>';
+  $('placeManage').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ data.places.splice(b.dataset.del,1); namingPlace=-1; save(); renderPlaceManage(); renderPlaces(); });
+  $('placeManage').querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>{ namingPlace=Number(b.dataset.save); renderPlaceManage(); $('pmName').focus(); });
+  if(namingPlace>=0){
+    const ok=()=>{
+      const name=$('pmName').value.trim(); if(!name) return alert('請輸入名稱');
+      const o={name, addr:data.places[namingPlace]};
+      savedDraft.push({...o}); data.saved=[...(data.saved||[]), o];
+      namingPlace=-1; save(); renderSavedManage(); renderPlaceManage(); renderPlaces();
+    };
+    $('pmOk').onclick=ok;
+    $('pmCancel').onclick=()=>{ namingPlace=-1; renderPlaceManage(); };
+    $('pmName').onkeydown=e=>{ if(e.key==='Enter') ok(); if(e.key==='Escape') $('pmCancel').click(); };
+  }
+}
+let savedDraft=[];
+function renderSavedManage(){
+  $('savedManage').innerHTML = savedDraft.map((o,i)=>`<div class="saved-row">
+      <input data-k="name" data-i="${i}" value="${esc(o.name)}" placeholder="名稱">
+      <input data-k="addr" data-i="${i}" value="${esc(o.addr)}" list="placeList" placeholder="地址">
+      <button class="small danger" data-i="${i}">移除</button></div>`).join('')
+    || '<span class="hint">尚無</span>';
+  $('savedManage').querySelectorAll('input').forEach(inp=>inp.oninput=()=>{ savedDraft[inp.dataset.i][inp.dataset.k]=inp.value; renderPlaceManage(); });
+  $('savedManage').querySelectorAll('button').forEach(b=>b.onclick=()=>{ savedDraft.splice(b.dataset.i,1); renderSavedManage(); renderPlaceManage(); });
+}
+$('addSavedBtn').onclick=()=>{ savedDraft.push({name:'',addr:''}); renderSavedManage(); };
+$('settingBtn').onclick=()=>{
+  $('sBudget').value=data.settings.budget; $('sFkCount').value=data.settings.fkCount;
+  savedDraft=(data.saved||[]).map(o=>({...o})); namingPlace=-1;
+  renderSavedManage(); renderPlaceManage(); $('setMask').classList.add('show');
+};
+$('setClose').onclick=()=>$('setMask').classList.remove('show');
+$('setSave').onclick=()=>{
+  data.settings.budget=Number($('sBudget').value)||0;
+  data.settings.fkCount=Number($('sFkCount').value)||0;
+  data.saved=savedDraft.map(o=>({name:o.name.trim()||'未命名',addr:normAddr(o.addr)})).filter(o=>o.addr||o.name!=='未命名');
+  save(); render(); $('setMask').classList.remove('show');
+};
+
+/* ---------- 備份 ---------- */
+$('exportBtn').onclick=()=>{
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=`訂車記錄備份_${todayStr()}.json`; a.click();
+};
+$('importBtn').onclick=()=>$('importFile').click();
+$('importFile').onchange=e=>{
+  const f=e.target.files[0]; if(!f) return;
+  f.text().then(txt=>{
+    try{
+      const d=JSON.parse(txt);
+      if(!Array.isArray(d.trips)) throw 0;
+      if(!confirm(`將以備份檔（${d.trips.length} 筆）取代目前資料，確定？`)) return;
+      data=fixData(Object.assign(defaults(),d)); save(); render();
+    }catch(_){ alert('檔案格式不正確'); }
+    e.target.value='';
+  });
+};
+
+document.querySelectorAll('.subtabs button').forEach(b=>b.onclick=()=>{ listMode=b.dataset.mode; inlineId=null; renderList(); });
+// 每分鐘檢查一次，過了午夜就把昨天的訂單移到「已完成」
+setInterval(()=>{ if(!inlineId) renderList(); }, 60000);
+
+/* ---------- Google 日曆同步 ---------- */
+function moneyText(t,inf){
+  if(t.type==='長照') return inf.self ? (inf.sub ? `補助${inf.sub}＋自費${inf.self}` : `自費${inf.self}`) : `補助${inf.sub}`;
+  if(t.type==='復康') return inf.fkNo ? `補助${inf.fkNo}` : '';
+  return inf.fare ? `自費${inf.fare}` : '';
+}
+// 今天以後每天一則通知
+function buildDays(){
+  const info=allInfo(), today=todayStr(), by={};
+  data.trips.filter(t=>t.date>=today && t.status!=='取消')
+    .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time) || a.created-b.created)
+    .forEach(t=>(by[t.date]=by[t.date]||[]).push(t));
+  return Object.keys(by).sort().map(date=>{
+    const list=by[date];
+    return {
+      date,
+      title: `今日訂車 ${list.length} 趟：`+list.map(t=>`${t.time} ${t.type}`).join('、'),
+      detail: list.map(t=>{ const m=moneyText(t,info[t.id]||{});
+        return `${t.time} ${t.type}${m?'（'+m+'）':''}\n上車：${addrText(t.from)}\n下車：${addrText(t.to)}`; }).join('\n\n'),
+    };
+  });
+}
+const SYNC_KEY='carBookingSync_v1';
+function fmtNow(){ const d=new Date(); return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+function setSyncStatus(text, cls){
+  localStorage.setItem(SYNC_KEY, JSON.stringify({text,cls}));
+  showSyncStatus();
+}
+function showSyncStatus(){
+  let st=null; try{ st=JSON.parse(localStorage.getItem(SYNC_KEY)); }catch(e){}
+  if(!data.settings.syncUrl) st={text:'尚未設定：照下面步驟 1、2 做一次就好',cls:''};
+  st=st||{text:'尚未同步',cls:''};
+  $('syncStatus').textContent=st.text; $('syncStatus').className='sync-status '+(st.cls||'');
+  $('syncBtn').textContent = '☁ Google 同步' + (st.cls==='ok'?' ✔':st.cls==='err'?' ⚠':'');
+  $('dataNote').textContent = data.settings.syncUrl
+    ? '訂單已同步到你的 Google，電腦和手機共用同一份。'
+    : '資料只存在這台裝置的瀏覽器裡。要電腦、手機共用，請按上方「☁ Google 同步」設定；換裝置前也可以先「匯出備份」。';
+}
+let syncTimer=null;
+function scheduleSync(){
+  if(!data.settings.syncUrl) return;
+  clearTimeout(syncTimer); syncTimer=setTimeout(syncNow, 2000);
+}
+let syncing=false, syncAgain=false, lastSync=0;
+async function syncNow(){
+  if(!data.settings.syncUrl) return;
+  if(syncing){ syncAgain=true; return; }
+  syncing=true; lastSync=Date.now(); clearTimeout(syncTimer);
+  try{ await doSync(); }
+  finally{ syncing=false; if(syncAgain){ syncAgain=false; syncNow(); } }
+}
+async function doSync(){
+  const st=data.settings;
+  const sent=new Date().toISOString(), days=buildDays();
+  setSyncStatus('同步中…','busy');
+  try{
+    await fetch(st.syncUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({key:st.syncKey, morning:st.morning, days, sent, data:wireOf(data)})});
+  }catch(e){ return setSyncStatus('同步失敗：連不上 Google，請檢查網路或部署網址','err'); }
+  for(let i=0;i<8;i++){
+    await new Promise(r=>setTimeout(r,2000));
+    let r;
+    try{ r=await (await fetch(st.syncUrl+'?k='+encodeURIComponent(st.syncKey)+'&t='+Date.now())).json(); }
+    catch(e){ return setSyncStatus(`已送出（${fmtNow()}），但無法確認結果`,'warn'); }
+    if(!r.ok) return setSyncStatus(r.error==='forbidden' ? '同步失敗：密碼不符，請重新「複製程式碼」貼上並重新部署' : '同步失敗：'+r.error,'err');
+    if(r.updated===sent){
+      const x=r.result||{};
+      if(x.error) return setSyncStatus('同步失敗：'+x.error,'err');
+      let got='';
+      if(r.data){
+        // 合併別台裝置的修改（也保留送出後在這台新改的）
+        const mine=wireOf(data), merged=mergeData(r.data, mine);
+        if(canon(merged)!==canon(mine)){
+          applyWire(merged); if(!inlineId) render();
+          got='，已收到其他裝置的修改';
+          if(JSON.stringify(buildDays())!==JSON.stringify(days)) syncAgain=true;   // 日曆跟著更新
+        }
+      }else got='（同步程式是舊版，手機共用要更新程式碼）';
+      return setSyncStatus(`✔ 已同步（${fmtNow()}）${got}。日曆：新增 ${x.created}、更新 ${x.updated}、刪除 ${x.removed}、不變 ${x.kept}`,'ok');
+    }
+  }
+  setSyncStatus('已送出，Google 還在處理，稍後再打開看看','warn');
+}
+$('syncBtn').onclick=()=>{
+  $('sMorning').value=data.settings.morning;
+  $('sSyncUrl').value=data.settings.syncUrl;
+  $('gasText').value=$('gasCode').textContent.trim().replace('__KEY__', data.settings.syncKey).replace('__MERGE__', mergeData.toString());
+  $('step1').open = !data.settings.syncUrl;
+  renderJoin();
+  showSyncStatus();
+  $('syncMask').classList.add('show');
+};
+$('syncClose').onclick=()=>$('syncMask').classList.remove('show');
+
+/* 手機連線：連結裡帶部署網址和密碼 */
+const SITE='https://kevin-hiban.github.io/car-booking/';
+function joinLink(){
+  const st=data.settings;
+  const base = location.protocol==='file:' ? SITE : location.origin+location.pathname;
+  return base+'#join='+encodeURIComponent(btoa(st.syncUrl+'|'+st.syncKey));
+}
+function renderJoin(){
+  const has=!!data.settings.syncUrl;
+  $('joinBox').style.display=has?'':'none'; $('joinNoUrl').style.display=has?'none':'';
+  if(has) $('joinLink').value=joinLink();
+}
+function applyJoin(str){
+  const m=String(str||'').match(/join=([^&\s#]+)/); if(!m) return false;
+  try{
+    const [url,key]=atob(decodeURIComponent(m[1])).split('|');
+    if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(url) || !key) return false;
+    data.settings.syncUrl=url; data.settings.syncKey=key;
+    localStorage.setItem(KEY, JSON.stringify(data));
+    return true;
+  }catch(e){ return false; }
+}
+$('copyJoin').onclick=()=>{
+  const ta=$('joinLink'); ta.select();
+  (navigator.clipboard ? navigator.clipboard.writeText(ta.value) : Promise.reject()).catch(()=>document.execCommand('copy'))
+    .then(()=>{ $('copyJoin').textContent='✔ 已複製'; setTimeout(()=>$('copyJoin').textContent='複製連結',2000); });
+};
+$('joinBtn').onclick=()=>{
+  if(!applyJoin($('joinInput').value)) return alert('連結不正確，請從電腦的「步驟 3」重新複製');
+  $('joinInput').value=''; $('sSyncUrl').value=data.settings.syncUrl;
+  $('gasText').value=$('gasCode').textContent.trim().replace('__KEY__', data.settings.syncKey).replace('__MERGE__', mergeData.toString());
+  renderJoin(); showSyncStatus(); syncNow();
+};
+$('copyGas').onclick=()=>{
+  const ta=$('gasText'); ta.select();
+  (navigator.clipboard ? navigator.clipboard.writeText(ta.value) : Promise.reject()).catch(()=>document.execCommand('copy'))
+    .then(()=>{ $('copyGas').textContent='✔ 已複製'; setTimeout(()=>$('copyGas').textContent='複製程式碼',2000); });
+};
+$('syncSave').onclick=()=>{
+  const url=$('sSyncUrl').value.trim();
+  if(url && !/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(url))
+    return alert('部署網址格式不對，應該像：\nhttps://script.google.com/macros/s/……/exec');
+  data.settings.morning=$('sMorning').value||'07:30';
+  data.settings.syncUrl=url;
+  save(); renderJoin();
+  showSyncStatus();
+  if(url) syncNow();
+};
+
+/* ---------- 分頁 ---------- */
+function showPage(name){
+  if(name!=='add' && name!=='list') name='add';
+  document.querySelectorAll('.page').forEach(pg=>pg.classList.toggle('on', pg.id==='page-'+name));
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.page===name));
+  if(location.hash!=='#'+name) history.replaceState(null,'','#'+name);
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  if(b.dataset.page==='add' && editingId){ resetForm(); $('fFrom').value=''; $('fTo').value=''; updateRound(); }
+  $('addMsg').style.display='none';
+  showPage(b.dataset.page);
+});
+window.addEventListener('hashchange',()=>showPage(location.hash.slice(1)));
+
+/* ---------- 啟動 ---------- */
+$('fDate').value=todayStr();
+setType('復康','08:30','17:30');
+render();
+let joined=false;
+if(location.hash.startsWith('#join=')){
+  joined=applyJoin(location.hash);
+  if(!joined) alert('連線連結不正確，請從電腦的「☁ Google 同步」→「步驟 3」重新複製');
+  history.replaceState(null,'','#list');
+}
+showPage(location.hash.slice(1) || 'add');
+showSyncStatus();
+if(joined){ setSyncStatus('已連線，正在下載訂單…','busy'); syncNow(); }
+else if(data.settings.syncUrl) setTimeout(syncNow, 1500);   // 每次打開網頁都同步一次
+// 手機切回這個畫面時，抓一下其他裝置的修改
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible' && data.settings.syncUrl && Date.now()-lastSync>30000) syncNow();
+});
+// 輸入地址離開欄位時自動整理空格
+['fFrom','fTo'].forEach(id=>$(id).addEventListener('change',()=>{ $(id).value=normAddr($(id).value); }));
+</script>
+</body>
+</html>
