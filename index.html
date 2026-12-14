@@ -1325,7 +1325,8 @@ if(location.hash.startsWith('#join=')){
   if(!joined) alert('連線連結不正確，請從電腦的「☁ Google 同步」→「步驟 3」重新複製');
   history.replaceState(null,'','#list');
 }
-showPage(location.hash.slice(1) || 'add');
+// 手機大多用來看時間，沒指定頁面時直接打開「訂車查詢」
+showPage(location.hash.slice(1) || (matchMedia('(max-width:720px)').matches ? 'list' : 'add'));
 showSyncStatus();
 if(joined){ setSyncStatus('已連線，正在下載訂單…','busy'); syncNow(); }
 else if(data.settings.syncUrl) setTimeout(syncNow, 1500);   // 每次打開網頁都同步一次
