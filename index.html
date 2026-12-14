@@ -1112,7 +1112,11 @@ $('importFile').onchange=e=>{
       const d=JSON.parse(txt);
       if(!Array.isArray(d.trips)) throw 0;
       if(!confirm(`將以備份檔（${d.trips.length} 筆）取代目前資料，確定？`)) return;
-      data=fixData(Object.assign(defaults(),d)); save(); render();
+      // 這台裝置的 Google 同步設定保留不動（備份檔裡可能是別台的設定）
+      const keep=data.settings.syncUrl ? {syncUrl:data.settings.syncUrl, syncKey:data.settings.syncKey} : null;
+      data=fixData(Object.assign(defaults(),d));
+      if(keep) Object.assign(data.settings, keep);
+      save(); render(); showSyncStatus();
     }catch(_){ alert('檔案格式不正確'); }
     e.target.value='';
   });
