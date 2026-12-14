@@ -340,7 +340,7 @@
   <div class="modal">
     <div class="card-title">☁ Google 同步</div>
     <div class="card-body">
-      <p>① 每一趟都放進 Google 日曆「訂車提醒」，排在實際搭車時間（復康藍、長照綠、計程車橘）；每天第一趟在早上跳通知。過了的會自動刪掉。<br>② 訂單存到你的 Google，電腦和手機看到的是同一份。新增、修改、刪除時會自動同步。</p>
+      <p>① 每天早上在 Google 日曆「訂車提醒」放一則當天的訂車（例：07:30–07:50「08:20 長照 住家→虹宇、17:30 復康 虹宇→住家」），準時跳通知。過了的會自動刪掉。<br>② 訂單存到你的 Google，電腦和手機看到的是同一份。新增、修改、刪除時會自動同步。</p>
       <div class="sync-status" id="syncStatus">尚未設定</div>
 
       <div class="grid" style="margin-top:12px">
@@ -1156,24 +1156,22 @@ function placeShort(p){
   return p.replace(/^\d+/,'').replace(/^.{2,3}?[市縣]/,'').replace(/^.{1,3}?[區鄉鎮市]/,'') || p;
 }
 const EV_COLOR={'復康':'9','長照':'10','計程車':'6'};   // 藍、綠、橘
-// 今天以後每一趟一個事件；每天第一趟帶早上的通知
+// 今天以後每天一則：早上通知時間開始、20 分鐘，標題直接寫當天每一趟
 function buildEvents(){
-  const days=buildDays(), info=allInfo(), today=todayStr(), morning=toMin(data.settings.morning||'07:30'), seen={};
-  return data.trips.filter(t=>t.date>=today && t.status!=='取消')
+  const info=allInfo(), today=todayStr(), morning=data.settings.morning||'07:30', by={};
+  data.trips.filter(t=>t.date>=today && t.status!=='取消')
     .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time) || a.created-b.created)
-    .map(t=>{
-      const m=moneyText(t,info[t.id]||{}), first=!seen[t.date]; seen[t.date]=true;
-      let remind=null;
-      if(first){ remind=toMin(t.time)-morning; if(remind<0) remind=30; }   // 第一趟比通知時間還早，就提前 30 分鐘
-      const day=days.find(d=>d.date===t.date);
-      return {
-        id:t.id, date:t.date, start:t.date+'T'+t.time, end:t.date+'T'+fromMin(toMin(t.time)+60),   // 一小時，日曆上字比較看得到
-        title:`${t.time} ${t.type} ${placeShort(t.from)}→${placeShort(t.to)}`,
-        loc:t.from,
-        desc:`上車：${addrText(t.from)}\n下車：${addrText(t.to)}${m?'\n'+m:''}`+(first&&day?`\n\n${day.title}`:''),
-        color:EV_COLOR[t.type], remind,
-      };
-    });
+    .forEach(t=>(by[t.date]=by[t.date]||[]).push(t));
+  return Object.keys(by).sort().map(date=>{
+    const list=by[date];
+    return {
+      id:'day-'+date, date, start:date+'T'+morning, end:date+'T'+fromMin(toMin(morning)+20),
+      title:list.map(t=>`${t.time} ${t.type} ${placeShort(t.from)}→${placeShort(t.to)}`).join('、'),
+      desc:list.map(t=>{ const m=moneyText(t,info[t.id]||{});
+        return `${t.time} ${t.type}${m?'（'+m+'）':''}\n上車：${addrText(t.from)}\n下車：${addrText(t.to)}`; }).join('\n\n'),
+      remind:0,
+    };
+  });
 }
 const SYNC_KEY='carBookingSync_v1';
 function fmtNow(){ const d=new Date(); return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
