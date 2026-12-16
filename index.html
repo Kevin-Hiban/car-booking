@@ -210,7 +210,7 @@
         </div>
 
         <label for="fDate">日期</label>
-        <div><input type="date" id="fDate"></div>
+        <div><input type="date" id="fDate"> <span class="hint">預設一週後，可自己改</span></div>
 
         <label for="fTime">時間</label>
         <div id="timeBox"></div>
@@ -734,8 +734,17 @@ $('fRound').addEventListener('change',updateRound);
 
 $('swapBtn').onclick = ()=>{ const a=$('fFrom').value; $('fFrom').value=$('fTo').value; $('fTo').value=a; updateRound(); };
 
+// 新增訂車的日期預設為今天加 7 天
+let autoDate='';
+function setDefaultDate(){
+  const d=new Date(); d.setDate(d.getDate()+7);
+  autoDate=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  $('fDate').value=autoDate;
+}
+// 網頁開著過夜時，沒手動改過的日期跟著往後一天
+function refreshDefaultDate(){ if(!editingId && $('fDate').value===autoDate) setDefaultDate(); }
 function resetForm(){
-  editingId=null;
+  editingId=null; setDefaultDate();
   $('formTitle').textContent='新增訂車';
   $('saveBtn').textContent='確認新增';
   $('cancelEditBtn').style.display='none';
@@ -1334,12 +1343,13 @@ function showPage(name){
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
   if(b.dataset.page==='add' && editingId){ resetForm(); $('fFrom').value=''; $('fTo').value=''; updateRound(); }
   $('addMsg').style.display='none';
+  refreshDefaultDate();
   showPage(b.dataset.page);
 });
 window.addEventListener('hashchange',()=>showPage(location.hash.slice(1)));
 
 /* ---------- 啟動 ---------- */
-$('fDate').value=todayStr();
+setDefaultDate();
 setType('復康','08:30','17:30');
 render();
 let joined=false;
@@ -1355,6 +1365,7 @@ if(joined){ setSyncStatus('已連線，正在下載訂單…','busy'); syncNow()
 else if(data.settings.syncUrl) setTimeout(syncNow, 1500);   // 每次打開網頁都同步一次
 // 手機切回這個畫面時，抓一下其他裝置的修改
 document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible') refreshDefaultDate();
   if(document.visibilityState==='visible' && data.settings.syncUrl && Date.now()-lastSync>30000) syncNow();
 });
 // 輸入地址離開欄位時自動整理空格
